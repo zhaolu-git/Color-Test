@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>色觉检测工具</title>
+<style>
+/* ═══════════════════════════════════════════════
+   全局变量 & 重置
+═══════════════════════════════════════════════ */
+:root {
+  --bg: #f2f4f8;
+  --card: #ffffff;
+  --border: rgba(0,0,0,0.07);
+  --ink: #1c2033;
+  --ink2: #525878;
+  --ink3: #9198b5;
+  --accent: #4361ee;
+  --accent-light: #eef0fd;
+  --green: #22c55e;
+  --green-light: #dcfce7;
+  --red: #ef4444;
+  --red-light: #fee2e2;
+  --gold: #f59e0b;
+  --gold-light: #fef3c7;
+  --radius: 18px;
+  --radius-sm: 10px;
+  --sh: 0 2px 16px rgba(0,0,0,0.07);
+  --sh-md: 0 6px 30px rgba(0,0,0,0.10);
+  --font: 'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html { height:100%; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+button { font-family: var(--font); cursor:pointer; border:none; -webkit-tap-highlight-color:transparent; }
+
+/* ═══════════════════════════════════════════════
+   页面切换
+═══════════════════════════════════════════════ */
+.page { display:none; min-height:100vh; flex-direction:column; align-items:center; }
+.page.active { display:flex; animation: fadeUp .35s var(--ease) both; }
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(16px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+/* 微背景纹理 */
+body::before {
+  content:'';
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 55% 40% at 10% 5%,  rgba(67,97,238,.07) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 35% at 90% 95%, rgba(239,68,68,.05) 0%, transparent 65%);
+}
+
+/* ═══════════════════════════════════════════════
+   ① 介绍页
+═══════════════════════════════════════════════ */
+#pg-intro {
+  padding: 52px 20px 48px;
+  justify-content: flex-start;
+  position: relative; z-index:1;
+}
+.intro-inner { width:100%; max-width:400px; display:flex; flex-direction:column; align-items:center; gap:20px; }
+
+.intro-logo {
+  width:76px; height:76px; border-radius:24px;
+  background: linear-gradient(135deg,#4361ee,#7c3aed);
+  display:flex; align-items:center; justify-content:center;
+  font-size:38px;
+  box-shadow: 0 10px 36px rgba(67,97,238,.34);
+  animation: glow 3s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from { box-shadow: 0 8px 28px rgba(67,97,238,.28); }
+  to   { box-shadow: 0 14px 48px rgba(67,97,238,.50); }
+}
+.intro-h1 {
+  text-align:center; font-size: clamp(22px,6vw,30px); font-weight:800;
+  letter-spacing:-.5px; line-height:1.2;
+}
+.intro-h1 span {
+  background: linear-gradient(120deg,#4361ee 20%,#7c3aed 80%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.intro-sub { font-size:13px; color:var(--ink3); text-align:center; margin-top:-10px; }
+
+.feat-list { width:100%; display:flex; flex-direction:column; gap:10px; }
+.feat {
+  background:var(--card); border-radius:var(--radius-sm); padding:14px 16px;
+  display:flex; gap:12px; align-items:flex-start;
+  border:1px solid var(--border); box-shadow:var(--sh);
+}
+.feat-ico {
+  width:38px; height:38px; border-radius:10px;
+  display:flex; align-items:center; justify-content:center; font-size:19px; flex-shrink:0;
+}
+.feat h3 { font-size:13px; font-weight:700; margin-bottom:3px; }
+.feat p  { font-size:12px; color:var(--ink2); line-height:1.65; }
+
+.warn-box {
+  width:100%; padding:13px 15px;
+  background:#fffbf0; border:1px solid #fcd34d; border-radius:var(--radius-sm);
+  font-size:12px; color:#92400e; line-height:1.75;
+}
+.warn-box strong { color:#78350f; }
+
+.btn-primary {
+  width:100%; padding:15px;
+  background: linear-gradient(135deg,#4361ee,#5b75f0);
+  color:#fff; font-size:16px; font-weight:700;
+  border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(67,97,238,.38);
+  transition: transform .15s, box-shadow .15s;
+  letter-spacing:.3px;
+}
+.btn-primary:hover  { box-shadow: 0 10px 32px rgba(67,97,238,.48); }
+.btn-primary:active { transform:scale(.97) translateY(1px); box-shadow:0 3px 12px rgba(67,97,238,.28); }
+
+/* ═══════════════════════════════════════════════
+   ② 测试页
+═══════════════════════════════════════════════ */
+#pg-test { padding:0; position:relative; z-index:1; }
+
+/* 粘性顶栏 */
+.topbar {
+  width:100%; position:sticky; top:0; z-index:20;
+  background: rgba(242,244,248,.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom:1px solid var(--border);
+  padding:12px 18px 0;
+}
+.topbar-row {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:10px;
+}
+.tbar-left { font-size:13px; font-weight:600; color:var(--ink2); }
+.tbar-left b { font-size:20px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; }
+.tbar-right { font-size:12px; color:var(--ink3); }
+
+/* 进度条 */
+.prog-track { width:100%; height:4px; background:#dde0ea; }
+.prog-fill {
+  height:100%;
+  background: linear-gradient(90deg,#4361ee,#7c9cff);
+  border-radius:0 3px 3px 0;
+  transition: width .5s var(--ease);
+  min-width:4px;
+}
+
+/* 答题状态小点 */
+.dot-strip {
+  display:flex; flex-wrap:wrap; gap:5px;
+  padding:10px 18px 8px;
+  max-width:100%;
+}
+.dot {
+  width:24px; height:24px; border-radius:8px;
+  border:1.5px solid #d1d5e8;
+  background:var(--card);
+  display:flex; align-items:center; justify-content:center;
+  font-size:10px; font-weight:700; color:var(--ink3);
+  cursor:pointer;
+  transition:all .2s;
+  flex-shrink:0;
+}
+.dot.answered    { background:var(--accent-light); border-color:var(--accent); color:var(--accent); }
+.dot.current     { background:var(--accent); border-color:var(--accent); color:#fff; transform:scale(1.15); }
+.dot-more { font-size:11px; color:var(--ink3); align-self:center; }
+
+/* 主内容区 */
+.test-body { width:100%; max-width:420px; padding:20px 20px 60px; display:flex; flex-direction:column; align-items:center; }
+
+/* 图片卡 */
+.plate-card {
+  width:100%; background:var(--card); border-radius:var(--radius);
+  padding:20px; box-shadow:var(--sh-md);
+  border:1px solid var(--border);
+  display:flex; flex-direction:column; align-items:center;
+  margin-bottom:16px;
+}
+.plate-card-top {
+  width:100%; display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:14px;
+}
+.plate-seq { font-size:12px; color:var(--ink3); font-weight:600; letter-spacing:.8px; text-transform:uppercase; }
+.type-tag {
+  font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px;
+  color:#fff; letter-spacing:.5px;
+}
+
+.canvas-ring {
+  position:relative;
+  filter: drop-shadow(0 6px 20px rgba(0,0,0,.12));
+}
+.canvas-ring canvas { display:block; border-radius:50%; }
+
+/* 已选徽章（叠加在图上右下角）*/
+.selected-badge {
+  position:absolute; bottom:6px; right:6px;
+  width:32px; height:32px; border-radius:50%;
+  background:var(--accent); color:#fff;
+  font-size:14px; font-weight:800;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 2px 10px rgba(67,97,238,.5);
+  opacity:0; transform:scale(.6);
+  transition:opacity .25s, transform .25s var(--ease);
+  pointer-events:none;
+}
+.selected-badge.show { opacity:1; transform:scale(1); }
+
+/* 数字选项 */
+.qa-card {
+  width:100%; background:var(--card); border-radius:var(--radius);
+  padding:18px 16px; box-shadow:var(--sh);
+  border:1px solid var(--border);
+  margin-bottom:14px;
+}
+.qa-q { text-align:center; font-size:15px; font-weight:700; margin-bottom:14px; color:var(--ink); }
+
+.opts-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:10px; }
+.opt {
+  padding:13px 0; border:2px solid #e0e3ef; border-radius:10px;
+  background:var(--bg); font-size:20px; font-weight:800; color:var(--ink2);
+  transition:all .16s; text-align:center;
+}
+.opt:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-light); transform:translateY(-1px); }
+.opt:active { transform:scale(.94); }
+.opt.picked { border-color:var(--accent); background:var(--accent-light); color:var(--accent); }
+
+/* 无数字按钮 */
+.opt-none {
+  width:100%; padding:12px;
+  border:2px solid #e0e3ef; border-radius:10px;
+  background:var(--bg); font-size:14px; font-weight:600; color:var(--ink2);
+  transition:all .16s;
+}
+.opt-none:hover { border-color:#9198b5; background:#f0f1f8; color:var(--ink); }
+.opt-none:active { transform:scale(.98); }
+.opt-none.picked { border-color:#7c3aed; background:#f5f0ff; color:#7c3aed; }
+
+/* 导航行 */
+.nav-row {
+  width:100%; display:flex; gap:10px; margin-top:4px;
+}
+.btn-nav {
+  flex:1; padding:13px;
+  border-radius:var(--radius-sm); font-size:14px; font-weight:700;
+  transition:all .15s;
+}
+.btn-prev {
+  background:var(--card); border:2px solid #e0e3ef; color:var(--ink2);
+}
+.btn-prev:hover  { border-color:#9198b5; color:var(--ink); }
+.btn-prev:active { transform:scale(.97); }
+.btn-next-q {
+  background: linear-gradient(135deg,#4361ee,#5b75f0);
+  color:#fff;
+  box-shadow:0 4px 16px rgba(67,97,238,.32);
+}
+.btn-next-q:hover  { box-shadow:0 7px 22px rgba(67,97,238,.44); }
+.btn-next-q:active { transform:scale(.97) translateY(1px); }
+
+/* 提交按钮（所有题答完后出现）*/
+.btn-submit-wrap {
+  width:100%; padding:0 0 12px;
+  opacity:0; pointer-events:none; transform:translateY(8px);
+  transition:opacity .35s, transform .35s;
+  display:flex; flex-direction:column; gap:10px; align-items:center;
+}
+.btn-submit-wrap.show { opacity:1; pointer-events:auto; transform:translateY(0); }
+.submit-hint { font-size:12px; color:var(--ink3); text-align:center; }
+.unanswered-hint { font-size:13px; color:var(--gold); text-align:center; font-weight:600; }
+.btn-submit {
+  width:100%; padding:15px;
+  background: linear-gradient(135deg,#22c55e,#16a34a);
+  color:#fff; font-size:16px; font-weight:700;
+  border-radius:var(--radius);
+  box-shadow:0 6px 24px rgba(34,197,94,.32);
+  transition:all .15s;
+}
+.btn-submit:hover  { box-shadow:0 10px 32px rgba(34,197,94,.44); }
+.btn-submit:active { transform:scale(.97) translateY(1px); }
+
+/* ═══════════════════════════════════════════════
+   ③ 结果页
+═══════════════════════════════════════════════ */
+#pg-result { padding:44px 20px 60px; position:relative; z-index:1; }
+.result-inner { width:100%; max-width:400px; display:flex; flex-direction:column; align-items:center; gap:20px; }
+
+.result-hero { text-align:center; }
+.result-emoji { font-size:68px; display:block; margin-bottom:12px; animation:bounce .6s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes bounce { from{transform:scale(.2);opacity:0;} to{transform:scale(1);opacity:1;} }
+.result-h2 { font-size:26px; font-weight:800; letter-spacing:-.5px; }
+.result-sub { font-size:14px; color:var(--ink3); margin-top:5px; }
+
+/* 环形进度 */
+.ring-wrap { position:relative; width:160px; height:160px; }
+.ring-wrap svg { transform:rotate(-90deg); }
+.ring-bg  { fill:none; stroke:#e0e3ef; stroke-width:11; }
+.ring-fg  { fill:none; stroke-width:11; stroke-linecap:round; stroke-dasharray:408; stroke-dashoffset:408; transition:stroke-dashoffset 1.2s var(--ease) .2s; }
+.ring-inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.ring-pct   { font-size:34px; font-weight:900; letter-spacing:-1px; line-height:1; }
+.ring-lbl   { font-size:12px; color:var(--ink3); margin-top:2px; }
+
+/* 统计三格 */
+.stat3 { width:100%; display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+.scard {
+  background:var(--card); border-radius:var(--radius-sm);
+  padding:16px 10px; text-align:center;
+  border:1px solid var(--border); box-shadow:var(--sh);
+}
+.snum { font-size:28px; font-weight:900; letter-spacing:-1px; line-height:1; margin-bottom:4px; }
+.slbl { font-size:11px; color:var(--ink3); font-weight:600; }
+.sc-all .snum { color:var(--ink); }
+.sc-ok  .snum { color:var(--green); }
+.sc-bad .snum { color:var(--red); }
+
+/* 评语卡 */
+.verdict {
+  width:100%; border-radius:var(--radius-sm); padding:18px 20px;
+  font-size:14px; line-height:1.8; border-width:1px; border-style:solid;
+}
+.verdict h3 { font-size:15px; font-weight:700; margin-bottom:8px; }
+
+/* 回顾按钮 */
+.btn-review {
+  width:100%; padding:14px;
+  background:var(--card); border:2px solid var(--accent);
+  color:var(--accent); font-size:15px; font-weight:700;
+  border-radius:var(--radius);
+  transition:all .15s;
+}
+.btn-review:hover  { background:var(--accent-light); }
+.btn-review:active { transform:scale(.97); }
+
+.btn-restart {
+  width:100%; padding:14px;
+  background:linear-gradient(135deg,#4361ee,#5b75f0);
+  color:#fff; font-size:15px; font-weight:700;
+  border-radius:var(--radius);
+  box-shadow:0 5px 20px rgba(67,97,238,.30);
+  transition:all .15s;
+}
+.btn-restart:hover  { box-shadow:0 8px 28px rgba(67,97,238,.42); }
+.btn-restart:active { transform:scale(.97); }
+
+/* ═══════════════════════════════════════════════
+   ④ 回顾页
+═══════════════════════════════════════════════ */
+#pg-review { padding:0; position:relative; z-index:1; }
+
+.review-topbar {
+  width:100%; position:sticky; top:0; z-index:20;
+  background:rgba(242,244,248,.94); backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+  padding:14px 18px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.review-topbar h2 { font-size:17px; font-weight:800; }
+.btn-back-result {
+  font-size:13px; font-weight:600; color:var(--accent);
+  background:var(--accent-light); border:none; padding:6px 14px; border-radius:20px;
+}
+.btn-back-result:active { transform:scale(.95); }
+
+.review-list {
+  width:100%; max-width:420px; padding:16px 18px 60px;
+  display:flex; flex-direction:column; gap:14px;
+  align-self:center;
+}
+
+.review-item {
+  background:var(--card); border-radius:var(--radius);
+  box-shadow:var(--sh); border:1px solid var(--border);
+  overflow:hidden;
+}
+.ri-head {
+  padding:14px 16px 10px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.ri-seq { font-size:12px; color:var(--ink3); font-weight:700; letter-spacing:.8px; text-transform:uppercase; }
+.ri-badge {
+  font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px;
+}
+.ri-badge.ok  { background:var(--green-light); color:#15803d; }
+.ri-badge.bad { background:var(--red-light);   color:#b91c1c; }
+
+.ri-body {
+  padding:0 16px 16px;
+  display:flex; gap:14px; align-items:flex-start;
+}
+
+.ri-canvas-wrap { position:relative; flex-shrink:0; }
+.ri-canvas-wrap canvas { display:block; border-radius:50%; }
+.ri-result-icon {
+  position:absolute; inset:0; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:28px; font-weight:900; color:#fff;
+  pointer-events:none;
+}
+.ri-result-icon.ok  { background:rgba(34,197,94,.65); }
+.ri-result-icon.bad { background:rgba(239,68,68,.65); }
+
+.ri-info { flex:1; min-width:0; }
+.ri-type-tag {
+  display:inline-block; font-size:10px; font-weight:700; padding:2px 8px;
+  border-radius:20px; color:#fff; margin-bottom:10px; letter-spacing:.5px;
+}
+.ri-ans-row {
+  display:flex; flex-direction:column; gap:6px;
+}
+.ri-ans {
+  display:flex; align-items:center; gap:8px;
+  padding:8px 10px; border-radius:8px;
+  font-size:13px;
+}
+.ri-ans-label { font-size:11px; font-weight:600; color:var(--ink3); min-width:52px; }
+.ri-ans-val   { font-size:18px; font-weight:900; }
+.ri-ans.user-ok  { background:var(--green-light); }
+.ri-ans.user-bad { background:var(--red-light); }
+.ri-ans.right    { background:#f0fdf4; }
+
+/* ═══════════════════════════════════════════════
+   通用辅助
+═══════════════════════════════════════════════ */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-thumb { background:#c0c5d8; border-radius:4px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     页面 ① 介绍页
+══════════════════════════════════════ -->
+<div class="page active" id="pg-intro">
+  <div class="intro-inner">
+    <div class="intro-logo">👁</div>
+    <div class="intro-title">
+      <h1>色觉<span>检测</span>工具</h1>
+      <p class="intro-sub">基于石原氏色盲测试原理 · 共 20 题</p>
+    </div>
+
+    <div class="feat-list">
+      <div class="feat">
+        <div class="feat-ico" style="background:#eef0fd">🎨</div>
+        <div>
+          <h3>三种色觉类型</h3>
+          <p>覆盖红绿型、蓝黄型、紫绿型多种配色方案，全面模拟色盲检测场景。</p>
+        </div>
+      </div>
+      <div class="feat">
+        <div class="feat-ico" style="background:#f0fdf4">📝</div>
+        <div>
+          <h3>自由作答 · 随时修改</h3>
+          <p>可随时点击题目序号跳回之前的题目修改答案，所有题作答完毕后统一提交。</p>
+        </div>
+      </div>
+      <div class="feat">
+        <div class="feat-ico" style="background:#fef9ec">📊</div>
+        <div>
+          <h3>详细结果与回顾</h3>
+          <p>提交后统计总分与正确率，支持逐题回顾——同时展示你的选择和正确答案。</p>
+        </div>
+      </div>
+      <div class="feat">
+        <div class="feat-ico" style="background:#fdf2f8">⚡</div>
+        <div>
+          <h3>测试流程</h3>
+          <p>观察圆点图 → 选择数字 → 自由跳题修改 → 统一提交 → 查看评分与回顾</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="warn-box">
+      ⚠ <strong>声明：</strong>本工具仅供娱乐与自我了解，不构成任何医学诊断。若怀疑存在色觉异常，请前往专业眼科机构进行规范检测。屏幕色彩校准与环境光线会影响结果准确性。
+    </div>
+
+    <button class="btn-primary" onclick="startTest()">开始测试 →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     页面 ② 测试页
+══════════════════════════════════════ -->
+<div class="page" id="pg-test">
+
+  <!-- 粘性顶栏 -->
+  <div class="topbar">
+    <div class="topbar-row">
+      <div class="tbar-left">
+        第 <b id="cur-num">1</b>&nbsp;<span style="font-size:13px;color:var(--ink3)">/ 20 题</span>
+      </div>
+      <div class="tbar-right" id="answered-count">已答 0 / 20</div>
+    </div>
+    <div class="prog-track">
+      <div class="prog-fill" id="prog-fill" style="width:0%"></div>
+    </div>
+    <!-- 题目序号点 -->
+    <div class="dot-strip" id="dot-strip"></div>
+  </div>
+
+  <!-- 主体 -->
+  <div class="test-body">
+
+    <!-- 测试图卡 -->
+    <div class="plate-card">
+      <div class="plate-card-top">
+        <span class="plate-seq" id="plate-seq">图 01</span>
+        <span class="type-tag" id="type-tag">红绿型</span>
+      </div>
+      <div class="canvas-ring" id="canvas-ring">
+        <canvas id="main-canvas" width="220" height="220"
+                style="width:220px;height:220px;border-radius:50%;"></canvas>
+        <div class="selected-badge" id="sel-badge"></div>
+      </div>
+    </div>
+
+    <!-- 选项卡 -->
+    <div class="qa-card">
+      <p class="qa-q">你在图中看到了哪个数字？（可随时修改）</p>
+      <div class="opts-grid" id="opts-grid"></div>
+      <button class="opt-none" id="btn-none" onclick="pickAnswer('none')">
+        👁&nbsp;&nbsp;无数字（看不出数字）
+      </button>
+    </div>
+
+    <!-- 上一题 / 下一题 -->
+    <div class="nav-row">
+      <button class="btn-nav btn-prev" id="btn-prev" onclick="goQuestion(curIdx-1)">← 上一题</button>
+      <button class="btn-nav btn-next-q" id="btn-next-q" onclick="goQuestion(curIdx+1)">下一题 →</button>
+    </div>
+
+    <!-- 提交区（全部回答完后显示）-->
+    <div class="btn-submit-wrap" id="submit-wrap" style="margin-top:20px;width:100%;">
+      <div class="unanswered-hint" id="unanswered-hint"></div>
+      <div class="submit-hint">所有题目均已作答，可提交查看结果<br>或返回任意题目修改答案</div>
+      <button class="btn-submit" onclick="submitAll()">✓ 提交并查看结果</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     页面 ③ 结果页
+══════════════════════════════════════ -->
+<div class="page" id="pg-result">
+  <div class="result-inner">
+    <div class="result-hero">
+      <span class="result-emoji" id="r-emoji">🎉</span>
+      <h2 class="result-h2" id="r-title">测试完成！</h2>
+      <p class="result-sub"  id="r-sub">以下是您的检测结果</p>
+    </div>
+
+    <div class="ring-wrap">
+      <svg width="160" height="160" viewBox="0 0 160 160">
+        <circle class="ring-bg" cx="80" cy="80" r="65"/>
+        <circle class="ring-fg" id="ring-fg" cx="80" cy="80" r="65"/>
+      </svg>
+      <div class="ring-inner">
+        <span class="ring-pct" id="ring-pct">0%</span>
+        <span class="ring-lbl">正确率</span>
+      </div>
+    </div>
+
+    <div class="stat3">
+      <div class="scard sc-all"><div class="snum">20</div><div class="slbl">总题数</div></div>
+      <div class="scard sc-ok" ><div class="snum" id="s-ok">0</div><div class="slbl">答对</div></div>
+      <div class="scard sc-bad"><div class="snum" id="s-bad">0</div><div class="slbl">答错</div></div>
+    </div>
+
+    <div class="verdict" id="verdict">
+      <h3 id="v-title"></h3>
+      <p  id="v-text"></p>
+    </div>
+
+    <button class="btn-review"   onclick="showReview()">🔍 回顾答题详情</button>
+    <button class="btn-restart"  onclick="restartTest()">🔄 重新测试</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     页面 ④ 回顾页
+══════════════════════════════════════ -->
+<div class="page" id="pg-review">
+  <div class="review-topbar">
+    <h2>答题回顾</h2>
+    <button class="btn-back-result" onclick="showPage('pg-result')">← 返回结果</button>
+  </div>
+  <div class="review-list" id="review-list"></div>
+</div>
+
+<!-- ══════════════════════════════════════
+     JavaScript
+══════════════════════════════════════ -->
+<script>
+/* ─────────────────────────────────────
+   字模 7×5
+───────────────────────────────────── */
+const MAPS = {
+  '0':[[0,1,1,1,0],[1,0,0,0,1],[1,0,0,1,1],[1,0,1,0,1],[1,1,0,0,1],[1,0,0,0,1],[0,1,1,1,0]],
+  '1':[[0,0,1,0,0],[0,1,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,1,1,1,0]],
+  '2':[[0,1,1,1,0],[1,0,0,0,1],[0,0,0,0,1],[0,0,1,1,0],[0,1,0,0,0],[1,0,0,0,0],[1,1,1,1,1]],
+  '3':[[0,1,1,1,0],[1,0,0,0,1],[0,0,0,0,1],[0,0,1,1,0],[0,0,0,0,1],[1,0,0,0,1],[0,1,1,1,0]],
+  '4':[[0,0,0,1,0],[0,0,1,1,0],[0,1,0,1,0],[1,0,0,1,0],[1,1,1,1,1],[0,0,0,1,0],[0,0,0,1,0]],
+  '5':[[1,1,1,1,1],[1,0,0,0,0],[1,1,1,1,0],[0,0,0,0,1],[0,0,0,0,1],[1,0,0,0,1],[0,1,1,1,0]],
+  '6':[[0,1,1,1,0],[1,0,0,0,0],[1,0,0,0,0],[1,1,1,1,0],[1,0,0,0,1],[1,0,0,0,1],[0,1,1,1,0]],
+  '7':[[1,1,1,1,1],[0,0,0,0,1],[0,0,0,1,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0],[0,0,1,0,0]],
+  '8':[[0,1,1,1,0],[1,0,0,0,1],[1,0,0,0,1],[0,1,1,1,0],[1,0,0,0,1],[1,0,0,0,1],[0,1,1,1,0]],
+  '9':[[0,1,1,1,0],[1,0,0,0,1],[1,0,0,0,1],[0,1,1,1,1],[0,0,0,0,1],[0,0,0,1,0],[0,1,1,0,0]],
+  'none': Array.from({length:7},()=>[0,0,0,0,0]),
+};
+
+/* ─────────────────────────────────────
+   配色方案
+───────────────────────────────────── */
+const SCHEMES = [
+  { name:'红绿型', color:'#e54040', fgH:8,   fgS:78, fgL:52, bgH:120, bgS:62, bgL:44 },
+  { name:'绿红型', color:'#22a060', fgH:122, fgS:62, fgL:44, bgH:8,   bgS:78, bgL:52 },
+  { name:'蓝黄型', color:'#3b82f6', fgH:218, fgS:82, fgL:52, bgH:46,  bgS:90, bgL:52 },
+  { name:'黄蓝型', color:'#f59e0b', fgH:46,  fgS:90, fgL:52, bgH:218, bgS:82, bgL:52 },
+  { name:'紫绿型', color:'#8b5cf6', fgH:275, fgS:68, fgL:50, bgH:148, bgS:60, bgL:42 },
+  { name:'橙青型', color:'#f97316', fgH:28,  fgS:92, fgL:50, bgH:188, bgS:70, bgL:44 },
+];
+
+/* ─────────────────────────────────────
+   题目数据
+───────────────────────────────────── */
+const TESTS = [
+  {d:'6',si:0},{d:'2',si:1},{d:'9',si:2},{d:'4',si:3},
+  {d:'none',si:4},{d:'7',si:5},{d:'1',si:0},{d:'3',si:1},
+  {d:'8',si:2},{d:'5',si:3},{d:'0',si:4},{d:'6',si:5},
+  {d:'3',si:0},{d:'9',si:1},{d:'none',si:2},{d:'2',si:3},
+  {d:'7',si:4},{d:'5',si:5},{d:'4',si:0},{d:'8',si:1},
+];
+
+/* ─────────────────────────────────────
+   绘图函数
+───────────────────────────────────── */
+function rnd(a,b){ return Math.random()*(b-a)+a; }
+function isFg(gx,gy,map){
+  const mx=gx-5, my=gy-4;
+  if(mx<0||mx>=5||my<0||my>=7) return false;
+  return map[my][mx]===1;
+}
+function jHSL(h,s,l){
+  return `hsl(${((h+rnd(-14,14)+360)%360).toFixed(1)},${Math.min(100,Math.max(30,s+rnd(-12,12))).toFixed(1)}%,${Math.min(76,Math.max(30,l+rnd(-10,10))).toFixed(1)}%)`;
+}
+function drawPlate(canvas, digit, scheme, logicSize){
+  const dpr = Math.min(window.devicePixelRatio||1,2);
+  canvas.width  = logicSize*dpr;
+  canvas.height = logicSize*dpr;
+  canvas.style.width  = logicSize+'px';
+  canvas.style.height = logicSize+'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+
+  const SIZE=logicSize, GRID=22, CELL=SIZE/GRID;
+  const map = MAPS[digit]||MAPS['none'];
+  ctx.clearRect(0,0,SIZE,SIZE);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(SIZE/2,SIZE/2,SIZE/2-1,0,Math.PI*2); ctx.clip();
+  ctx.fillStyle='#f2f2f2'; ctx.fillRect(0,0,SIZE,SIZE);
+  for(let gy=0;gy<GRID;gy++){
+    for(let gx=0;gx<GRID;gx++){
+      const fg=isFg(gx,gy,map);
+      const j=CELL*.36;
+      const cx=(gx+.5)*CELL+rnd(-j,j), cy=(gy+.5)*CELL+rnd(-j,j);
+      const r=CELL*.5*rnd(.36,.62);
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+      ctx.fillStyle=fg?jHSL(scheme.fgH,scheme.fgS,scheme.fgL):jHSL(scheme.bgH,scheme.bgS,scheme.bgL);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(SIZE/2,SIZE/2,SIZE/2-1,0,Math.PI*2);
+  ctx.strokeStyle='rgba(0,0,0,0.08)'; ctx.lineWidth=1.5; ctx.stroke();
+}
+
+/* ─────────────────────────────────────
+   状态
+───────────────────────────────────── */
+let curIdx   = 0;
+let userAns  = Array(20).fill(null); // null = 未答
+// 预渲染每题的 offscreen canvas
+let offscreens = [];
+
+/* ─────────────────────────────────────
+   页面切换
+───────────────────────────────────── */
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({top:0,behavior:'instant'});
+}
+
+/* ─────────────────────────────────────
+   开始测试
+───────────────────────────────────── */
+function startTest(){
+  curIdx  = 0;
+  userAns = Array(20).fill(null);
+  offscreens = [];
+
+  // 预生成所有画布（保证每次测试图案一致，不会重新绘制）
+  for(let i=0;i<20;i++){
+    const c = document.createElement('canvas');
+    drawPlate(c, TESTS[i].d, SCHEMES[TESTS[i].si%SCHEMES.length], 220);
+    offscreens.push(c);
+  }
+
+  buildDots();
+  buildOpts();
+  loadQuestion(0);
+  showPage('pg-test');
+}
+
+/* ─────────────────────────────────────
+   构建序号点
+───────────────────────────────────── */
+function buildDots(){
+  const strip = document.getElementById('dot-strip');
+  strip.innerHTML='';
+  for(let i=0;i<20;i++){
+    const d=document.createElement('div');
+    d.className='dot';
+    d.id='dot-'+i;
+    d.textContent=i+1;
+    d.addEventListener('click',()=>goQuestion(i));
+    strip.appendChild(d);
+  }
+}
+
+/* ─────────────────────────────────────
+   构建选项按钮
+───────────────────────────────────── */
+function buildOpts(){
+  const grid=document.getElementById('opts-grid');
+  grid.innerHTML='';
+  for(let d=0;d<=9;d++){
+    const btn=document.createElement('button');
+    btn.className='opt'; btn.textContent=d; btn.dataset.v=String(d);
+    btn.addEventListener('click',()=>pickAnswer(String(d)));
+    grid.appendChild(btn);
+  }
+}
+
+/* ─────────────────────────────────────
+   加载题目（不切换页面）
+───────────────────────────────────── */
+function loadQuestion(idx){
+  curIdx = idx;
+  const t = TESTS[idx];
+  const sc = SCHEMES[t.si%SCHEMES.length];
+
+  // 顶栏
+  document.getElementById('cur-num').textContent = idx+1;
+  document.getElementById('plate-seq').textContent = '图 '+String(idx+1).padStart(2,'0');
+  document.getElementById('type-tag').textContent  = sc.name;
+  document.getElementById('type-tag').style.background = sc.color;
+
+  // 从预渲染 offscreen 复制到主画布
+  const main = document.getElementById('main-canvas');
+  const dpr  = Math.min(window.devicePixelRatio||1,2);
+  const L    = 220;
+  main.width=L*dpr; main.height=L*dpr;
+  main.style.width=L+'px'; main.style.height=L+'px';
+  const ctx=main.getContext('2d');
+  ctx.drawImage(offscreens[idx],0,0);
+
+  // 选中状态徽章
+  refreshOptionState(idx);
+
+  // 上一题/下一题按钮
+  document.getElementById('btn-prev').disabled   = (idx===0);
+  document.getElementById('btn-next-q').disabled = (idx===19);
+
+  // 进度条：以"已浏览到"的题为基准
+  const viewed = idx+1;
+  document.getElementById('prog-fill').style.width = Math.round(viewed/20*100)+'%';
+
+  // 序号点高亮
+  document.querySelectorAll('.dot').forEach((d,i)=>{
+    d.classList.remove('current','answered');
+    if(i===idx)             d.classList.add('current');
+    else if(userAns[i]!==null) d.classList.add('answered');
+  });
+
+  // 已答计数
+  const cnt = userAns.filter(a=>a!==null).length;
+  document.getElementById('answered-count').textContent=`已答 ${cnt} / 20`;
+
+  // 提交区
+  refreshSubmitBtn();
+
+  // 画布入场动画
+  const ring=document.getElementById('canvas-ring');
+  ring.style.opacity='0'; ring.style.transform='scale(.88)';
+  requestAnimationFrame(()=>{
+    ring.style.transition='opacity .35s,transform .35s cubic-bezier(.34,1.56,.64,1)';
+    ring.style.opacity='1'; ring.style.transform='scale(1)';
+  });
+}
+
+/* ─────────────────────────────────────
+   刷新选项高亮状态
+───────────────────────────────────── */
+function refreshOptionState(idx){
+  const picked = userAns[idx];
+  document.querySelectorAll('.opt').forEach(b=>{
+    b.classList.toggle('picked', b.dataset.v===picked);
+  });
+  const nb=document.getElementById('btn-none');
+  nb.classList.toggle('picked', picked==='none');
+
+  // 徽章
+  const badge=document.getElementById('sel-badge');
+  if(picked!==null){
+    badge.textContent = picked==='none'?'无':picked;
+    badge.classList.add('show');
+  } else {
+    badge.classList.remove('show');
+  }
+}
+
+/* ─────────────────────────────────────
+   选择答案
+───────────────────────────────────── */
+function pickAnswer(val){
+  userAns[curIdx] = val;
+  refreshOptionState(curIdx);
+
+  // 更新点状态
+  const dot=document.getElementById('dot-'+curIdx);
+  if(dot){ dot.classList.add('answered'); }
+
+  // 更新已答计数
+  const cnt=userAns.filter(a=>a!==null).length;
+  document.getElementById('answered-count').textContent=`已答 ${cnt} / 20`;
+
+  // 刷新提交按钮
+  refreshSubmitBtn();
+}
+
+/* ─────────────────────────────────────
+   跳题
+───────────────────────────────────── */
+function goQuestion(idx){
+  if(idx<0||idx>19) return;
+  loadQuestion(idx);
+  // 滚到顶
+  document.getElementById('pg-test').scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ─────────────────────────────────────
+   刷新提交按钮可见性
+───────────────────────────────────── */
+function refreshSubmitBtn(){
+  const cnt=userAns.filter(a=>a!==null).length;
+  const wrap=document.getElementById('submit-wrap');
+  const hint=document.getElementById('unanswered-hint');
+  if(cnt===20){
+    wrap.classList.add('show');
+    hint.textContent='';
+  } else {
+    const left=20-cnt;
+    if(cnt>=10){
+      wrap.classList.add('show');
+      hint.textContent=`还有 ${left} 题未作答`;
+    } else {
+      wrap.classList.remove('show');
+      hint.textContent='';
+    }
+  }
+  // 如果有未答题，提交按钮灰掉（但还是可点，点了会提示）
+  const submitBtn = document.querySelector('.btn-submit');
+  if(submitBtn) submitBtn.disabled = (cnt<20);
+}
+
+/* ─────────────────────────────────────
+   提交全部
+───────────────────────────────────── */
+function submitAll(){
+  const unanswered = userAns.map((a,i)=>a===null?i:-1).filter(i=>i>=0);
+  if(unanswered.length>0){
+    alert(`还有 ${unanswered.length} 题未作答：第 ${unanswered.map(i=>i+1).join('、')} 题`);
+    goQuestion(unanswered[0]);
+    return;
+  }
+  showResult();
+}
+
+/* ─────────────────────────────────────
+   显示结果
+───────────────────────────────────── */
+function showResult(){
+  let correct=0;
+  userAns.forEach((a,i)=>{ if(a===TESTS[i].d) correct++; });
+  const total=20, wrong=total-correct;
+  const pct=Math.round(correct/total*100);
+
+  document.getElementById('s-ok').textContent  = correct;
+  document.getElementById('s-bad').textContent = wrong;
+
+  // 圆环
+  const ring=document.getElementById('ring-fg');
+  const circ=2*Math.PI*65;
+  let rcolor='#4361ee';
+  if(pct>=90) rcolor='#22c55e';
+  else if(pct>=70) rcolor='#4361ee';
+  else if(pct>=50) rcolor='#f59e0b';
+  else rcolor='#ef4444';
+  ring.style.stroke=rcolor;
+  document.getElementById('ring-pct').style.color=rcolor;
+  document.getElementById('ring-pct').textContent=pct+'%';
+  setTimeout(()=>{ ring.style.strokeDashoffset = circ*(1-correct/total); },120);
+
+  // 评语
+  let emoji,title,sub,vtitle,vtext,vbg,vc;
+  if(pct===100){
+    emoji='🏆';title='色觉满分！';sub=`${correct}/${total} 全部答对`;
+    vtitle='色觉极佳';vtext='您辨别颜色的能力非常出色，测试全部答对，色觉可能处于优秀水平。';
+    vbg='#f0fdf4';vc='#15803d';
+  } else if(pct>=85){
+    emoji='🎉';title='色觉优秀！';sub=`答对 ${correct} / ${total} 题`;
+    vtitle='色觉状况良好';vtext='您的色觉辨别能力较强，仅少量题目出现偏差，整体色觉状况良好。';
+    vbg='#eef0fd';vc='#3730a3';
+  } else if(pct>=65){
+    emoji='👍';title='色觉良好';sub=`答对 ${correct} / ${total} 题`;
+    vtitle='整体正常，有小偏差';vtext='您的色觉整体表现正常，但部分颜色区分存在偏差，建议在不同光线下多次测试，或咨询眼科医生。';
+    vbg='#fefce8';vc='#854d0e';
+  } else if(pct>=45){
+    emoji='⚠️';title='色觉可能存在偏差';sub=`答对 ${correct} / ${total} 题`;
+    vtitle='建议关注';vtext='测试中有较多颜色识别错误，色觉可能存在一定异常。建议前往专业眼科机构进行正规色盲检测。';
+    vbg='#fff7ed';vc='#9a3412';
+  } else {
+    emoji='🔍';title='建议专业检测';sub=`答对 ${correct} / ${total} 题`;
+    vtitle='色觉辨别能力偏低';vtext='您的色觉辨别能力较低，可能存在色盲或色弱情况。请尽快前往专业眼科机构进行规范诊断，本工具结果仅供参考。';
+    vbg='#fef2f2';vc='#991b1b';
+  }
+
+  document.getElementById('r-emoji').textContent=emoji;
+  document.getElementById('r-title').textContent=title;
+  document.getElementById('r-sub').textContent=sub;
+  document.getElementById('v-title').textContent='📋 '+vtitle;
+  document.getElementById('v-text').textContent=vtext;
+  const vcard=document.getElementById('verdict');
+  vcard.style.background=vbg; vcard.style.color=vc; vcard.style.borderColor=vc+'44';
+
+  showPage('pg-result');
+}
+
+/* ─────────────────────────────────────
+   回顾页
+───────────────────────────────────── */
+function showReview(){
+  const list=document.getElementById('review-list');
+  list.innerHTML='';
+
+  TESTS.forEach((t,i)=>{
+    const sc=SCHEMES[t.si%SCHEMES.length];
+    const ua=userAns[i];
+    const ok=(ua===t.d);
+    const rightLabel = t.d==='none'?'无数字':t.d;
+    const userLabel  = ua==='none'?'无数字':(ua??'未作答');
+
+    const item=document.createElement('div');
+    item.className='review-item';
+
+    // 头部
+    item.innerHTML=`
+      <div class="ri-head">
+        <span class="ri-seq">图 ${String(i+1).padStart(2,'0')}</span>
+        <span class="ri-badge ${ok?'ok':'bad'}">${ok?'✓ 答对':'✗ 答错'}</span>
+      </div>
+      <div class="ri-body">
+        <div class="ri-canvas-wrap" id="ri-cw-${i}">
+          <canvas id="ri-cv-${i}" width="90" height="90"
+                  style="width:90px;height:90px;border-radius:50%;display:block;"></canvas>
+          <div class="ri-result-icon ${ok?'ok':'bad'}">${ok?'✓':'✗'}</div>
+        </div>
+        <div class="ri-info">
+          <span class="ri-type-tag" style="background:${sc.color}">${sc.name}</span>
+          <div class="ri-ans-row">
+            <div class="ri-ans ${ok?'user-ok':'user-bad'}">
+              <span class="ri-ans-label">你的选择</span>
+              <span class="ri-ans-val">${userLabel}</span>
+            </div>
+            <div class="ri-ans right">
+              <span class="ri-ans-label">正确答案</span>
+              <span class="ri-ans-val" style="color:${ok?'#15803d':'#b91c1c'}">${rightLabel}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    list.appendChild(item);
+
+    // 复制预渲染图（缩小）
+    setTimeout(()=>{
+      const miniCanvas=document.getElementById('ri-cv-'+i);
+      const dpr=Math.min(window.devicePixelRatio||1,2);
+      const L=90;
+      miniCanvas.width=L*dpr; miniCanvas.height=L*dpr;
+      miniCanvas.style.width=L+'px'; miniCanvas.style.height=L+'px';
+      miniCanvas.getContext('2d').drawImage(offscreens[i],0,0,L*dpr,L*dpr);
+    },0);
+  });
+
+  showPage('pg-review');
+}
+
+/* ─────────────────────────────────────
+   重新测试
+───────────────────────────────────── */
+function restartTest(){
+  showPage('pg-intro');
+}
+</script>
+</body>
+</html>
